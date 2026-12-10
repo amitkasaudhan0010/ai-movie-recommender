@@ -1,66 +1,10 @@
-
-import pandas as pd
-
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-
-from src.preprocess import (
-    load_movies,
-    clean_movies,
-    prepare_movie_features
-)
-
-
-def build_recommendation_model(file_path):
-
-    movies = load_movies(file_path)
-    movies = clean_movies(movies)
-    movies = prepare_movie_features(movies)
-
-    tfidf = TfidfVectorizer(stop_words="english")
-    tfidf_matrix = tfidf.fit_transform(movies["features"])
-
-    return movies, tfidf_matrix
-
-
-def recommend_movies(movie_title, movies, tfidf_matrix, top_n=5):
-
-    matching_movies = movies[
-        movies["title"].str.lower() == movie_title.lower()
-    ]
-
-    if matching_movies.empty:
-        return pd.DataFrame()
-
-    movie_index = matching_movies.index[0]
-
-    similarity_scores = cosine_similarity(
-        tfidf_matrix[movie_index],
-        tfidf_matrix
-    ).flatten()
-
-    similar_indices = similarity_scores.argsort()[::-1]
-
-    similar_indices = [
-        index for index in similar_indices
-        if index != movie_index
-    ][:top_n]
-
-    recommendations = movies.iloc[similar_indices].copy()
-
-    recommendations["similarity_score"] = [
-        similarity_scores[index]
-        for index in similar_indices
-    ]
-
-    return recommendations
-
-
 import streamlit as st
+import pandas as pd
 
 from src.recommender import (
     build_recommendation_model,
-    recommend_movies
+    recommend_movies,
+    get_movie_poster
 )
 
 # Website configuration
@@ -91,15 +35,13 @@ st.write(
 # Load AI model
 @st.cache_resource
 def load_model():
-
-    movies, tfidf_matrix = build_recommendation_model(
+    movies, similarity_matrix = build_recommendation_model(
         "data/movies.csv"
     )
+    return movies, similarity_matrix
 
-    return movies, tfidf_matrix
 
-
-movies, tfidf_matrix = load_model()
+movies, similarity_matrix = load_model()
 
 # Movie selection
 movie_list = sorted(movies["title"].unique())
@@ -115,31 +57,46 @@ if st.button("Recommend Movies"):
     recommendations = recommend_movies(
         selected_movie,
         movies,
-        tfidf_matrix,
+        similarity_matrix,
         top_n=5
     )
 
     st.subheader("🍿 Recommended Movies")
 
     if recommendations.empty:
-
         st.warning("No recommendations found.")
-
     else:
-
         for _, movie in recommendations.iterrows():
+            col1, col2 = st.columns([1, 3])
 
-            st.markdown(f"### 🎥 {movie['title']}")
+            # Get movie poster
+            poster_url = get_movie_poster(movie["title"])
 
-            st.write(f"Genres: {movie['genres']}")
+            with col1:
+                if poster_url:
+                    st.image(poster_url, width=160)
+                else:
+                    st.markdown(
+                        """
+                        <div style="display: flex; align-items: center; justify-content: center; height: 230px; background-color: #f0f2f6; border-radius: 8px; color: #666; text-align: center; padding: 10px;">
+                            <div>
+                                <p style="font-size: 32px; margin: 0;">🎬</p>
+                                <p style="font-size: 14px; margin: 5px 0 0 0;">Poster unavailable</p>
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
 
-            st.progress(
-                float(movie["similarity_score"])
-            )
-
-            st.caption(
-                f"Similarity: "
-                f"{movie['similarity_score']:.2%}"
-            )
+            with col2:
+                st.markdown(f"### {movie['title']}")
+                st.write(f"Genres: {movie['genres']}")
+                st.progress(float(movie["similarity_score"]))
+                st.caption(f"Similarity: {movie['similarity_score']:.2%}")
 
             st.divider()
+
+        st.caption(
+            "Movie posters and metadata provided by TMDB. "
+            "This product uses the TMDB API but is not endorsed or certified by TMDB."
+        )

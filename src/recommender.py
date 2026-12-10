@@ -1,6 +1,8 @@
 
 import pandas as pd
-
+import requests
+import re
+import streamlit as st
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -77,3 +79,61 @@ def recommend_movies(movie_title, movies, similarity_matrix, top_n=5):
     ]
 
     return recommendations
+
+
+def get_movie_poster(movie_title):
+
+    try:
+        token = st.secrets.get("TMDB_TOKEN")
+    except Exception:
+        token = None
+
+    if not token:
+        return None
+
+    # Clean movie title (remove year like " (1995)") for better TMDB search results
+    clean_title = re.sub(r'\s*\(\d{4}\)', '', movie_title).strip()
+
+    url = "https://api.themoviedb.org/3/search/movie"
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "accept": "application/json"
+    }
+
+    params = {
+        "query": clean_title
+    }
+
+    try:
+        response = requests.get(
+            url,
+            headers=headers,
+            params=params,
+            timeout=10
+        )
+
+        response.raise_for_status()
+
+        results = response.json().get("results", [])
+
+        if results and results[0].get("poster_path"):
+
+            poster_path = results[0]["poster_path"]
+
+            poster_url = (
+                "https://image.tmdb.org/t/p/w500"
+                + poster_path
+            )
+
+            print(f"Poster URL for '{movie_title}': {poster_url}")
+
+            return poster_url
+        else:
+            print(f"Poster unavailable for '{movie_title}' (No poster path found)")
+
+    except (requests.RequestException, ValueError) as e:
+        print(f"Error fetching poster for '{movie_title}': {e}")
+        return None
+
+    return None
