@@ -15,6 +15,39 @@ st.set_page_config(
 )
 
 # Website heading
+
+
+with st.sidebar:
+
+    st.title("🎬 Movie AI")
+
+    st.write("Your personal movie discovery platform.")
+
+    st.divider()
+
+    st.subheader("About this project")
+
+    st.write(
+        "This application uses Machine Learning "
+        "to recommend movies similar to your favourite films."
+    )
+
+    st.subheader("Technologies")
+
+    st.write(
+        "- Python\n"
+        "- Pandas\n"
+        "- Scikit-learn\n"
+        "- TF-IDF\n"
+        "- Cosine Similarity\n"
+        "- Streamlit\n"
+        "- TMDB API"
+    )
+
+    st.divider()
+
+    st.caption("Built as an AI Engineering Portfolio Project.")
+
 st.title("🎬 AI Movie Recommendation System")
 st.markdown(
     """
