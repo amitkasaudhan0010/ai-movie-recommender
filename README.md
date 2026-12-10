@@ -2,6 +2,8 @@
 
 An AI-powered movie recommendation application built using Python, Machine Learning, and Streamlit.
 
+🔗 **[View Live App](https://ai-movie-recommender-001.streamlit.app/)**
+
 ## 🚀 Project Overview
 
 This application recommends movies similar to a user's selected movie using content-based filtering.
